@@ -1,22 +1,36 @@
-# Dark-Fleet-SAR-Detection: CFAR ship detection on Sentinel-1 SAR
+# Dark-Fleet-SAR-Detection
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
 ![Data](https://img.shields.io/badge/Data-Sentinel--1%20SAR-lightgrey.svg)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Status](https://img.shields.io/badge/Status-research%20prototype-orange.svg)
 
-A small, end-to-end ship detection pipeline for Sentinel-1 radar imagery, built as a learning project around the "dark vessel" problem: ships that are visible on radar but do not broadcast their position over AIS.
+**Ship detection in Sentinel-1 radar images, which work at night and through clouds, built step by step toward a dark-vessel filter: finding ships that are visible on radar but do not broadcast their position over AIS.**
 
-The repository has three parts:
+## Key result
+
+On 49 labelled scenes of the [xView3-SAR](https://iuu.xview.us/) dataset (1,642 evaluated vessels):
+
+- **The best single-stage detector, Hollow OS-CFAR, reaches F1 70.7%.** Three CFAR variants were compared, each with its threshold locked on one separate scene.
+- **Adding a second classification stage raises F1 to 78.5%** (+7.8 points, 95% paired scene-level bootstrap interval +4.8 to +10.5). The second stage checks a 64 × 64 chip around each low-threshold CFAR candidate.
+- **On vessels with no AIS match, recall rises from 47% to 65%.** These vessels are the closest proxy for dark vessels in the dataset.
+- **A small CNN and a gradient-boosted model on 11 hand-crafted features perform the same.** The gain comes from the two-stage design, not from deep learning.
+
+![Precision-recall curve of the two-stage system and the single-stage CFAR detectors](cnn/results/cnn_pr_curve.png)
+
+**Status:** detection is evaluated. **The AIS step is not done yet:** the Istanbul case study still uses a random placeholder. Matching detections with real AIS data is the next step (see [Roadmap](#roadmap)).
+
+## Repository
 
 | Part | What it is | What is real, what is not |
 |---|---|---|
+| [`benchmark/`](benchmark/) | Three CFAR detectors evaluated against real xView3-SAR labels, with thresholds chosen on one scene and tested on the 49 other validation scenes | Real data, real labels, locked thresholds, pre-registered protocol. |
+| [`cnn/`](cnn/) | Two-stage detection on the same 49 scenes: a low-threshold CFAR proposes candidates, a classifier keeps or rejects them | Real data, real labels, scene-grouped cross-validation, pre-registered plan. |
 | [`Dark_Fleet_SAR_Detection_v2.ipynb`](Dark_Fleet_SAR_Detection_v2.ipynb) | Case study on one Sentinel-1 scene over the Istanbul Ahırkapı anchorage: download, speckle filtering, CFAR detection, land masking, and a placeholder AIS step | Detection and land masking run on real data. **The AIS step is a random placeholder**, so the "legal / dark" labels it produces carry no information. |
-| [`benchmark/`](benchmark/) | Evaluation of the same CFAR detector family against real labels from the xView3-SAR dataset, with thresholds chosen on one scene and tested on the 49 other validation scenes | Real data, real labels, locked thresholds. |
-| [`cnn/`](cnn/) | Two-stage detection on the same 49 scenes: a low-threshold CFAR proposes candidates, a small CNN classifies them | Real data, real labels, scene-grouped cross-validation, pre-registered plan. |
 
-## Key results: how well do the detectors work?
+## Single-stage CFAR benchmark (49 scenes)
 
-The Istanbul notebook has no ground truth, so its detections cannot be scored. To measure the detector, the same family of CFAR detectors was evaluated on the [xView3-SAR](https://iuu.xview.us/) validation set. Thresholds were chosen on one calibration scene, then run unchanged on the other 49 validation scenes (1,642 evaluated vessels), following a protocol committed before those scenes were run.
+To measure detection quality, three CFAR detectors were evaluated on the [xView3-SAR](https://iuu.xview.us/) validation set. Thresholds were chosen on one calibration scene, then run unchanged on the other 49 validation scenes (1,642 evaluated vessels), following a protocol committed before those scenes were run.
 
 | Detector (locked threshold) | Precision | Recall | F1 (pooled over 49 scenes) | Per-scene F1, median (IQR) |
 |---|---|---|---|---|
@@ -30,7 +44,7 @@ The Istanbul notebook has no ground truth, so its detections cannot be scored. T
 
 Full tables, confidence intervals, protocol and limitations are in [`benchmark/README.md`](benchmark/README.md).
 
-### Two-stage detection: CFAR candidates + CNN
+## Two-stage detection: CFAR candidates + CNN
 
 A low-threshold OS-CFAR (T = 5.0 dB) proposes candidates, and a small CNN classifies a 64 × 64 VH + VV chip around each one. It is trained and tested with 5-fold cross-validation grouped by scene, so no scene is used for both. The plan, decision rule and success criterion were committed before any model was trained.
 
@@ -45,9 +59,9 @@ A low-threshold OS-CFAR (T = 5.0 dB) proposes candidates, and a small CNN classi
 
 Details, secondary analyses and limitations are in [`cnn/README.md`](cnn/README.md).
 
-Note that the benchmark detectors use their own window sizes and thresholds (for example CA-CFAR with a 9 × 9 guard window, a 25 × 25 background window and T = 11.6 dB), which differ from the detector in the Istanbul notebook described below (5 × 5 guard window, 15 × 15 background window, 4 dB).
-
 ## Istanbul case study: pipeline
+
+An end-to-end run on one scene without ground truth: from finding the scene to a list of detections on water. Note that the benchmark detectors use their own window sizes and thresholds (for example CA-CFAR with a 9 × 9 guard window, a 25 × 25 background window and T = 11.6 dB), which differ from the detector in the Istanbul notebook described here (5 × 5 guard window, 15 × 15 background window, 4 dB).
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/7brki/Dark-Fleet-SAR-Detection/blob/main/Dark_Fleet_SAR_Detection_v2.ipynb)
 
@@ -95,10 +109,11 @@ Figures below are from the v2.0 run; the notebook itself contains the v2.1 figur
 ## Roadmap
 
 1. ~~Evaluate on more xView3 scenes~~ (done: all 49 remaining validation scenes, November 2026).
-2. Use a higher-resolution coastline (for example OpenStreetMap water polygons) and apply the mask before detection.
-3. ~~Use a low CFAR threshold as a candidate generator and a small CNN to classify the candidates, trained and tested on separate scenes~~ (done, November 2026: +7.8 F1 points over the best single-stage CFAR, see [`cnn/`](cnn/)).
-4. An end-to-end detector (a pretrained YOLO model fine-tuned on small boxes derived from the point labels), evaluated on the same 49 scenes, folds and scoring, to compare single-stage CFAR, CFAR + classifier and an end-to-end detector side by side.
-5. Replace the AIS placeholder with real AIS data.
+2. ~~Use a low CFAR threshold as a candidate generator and a classifier on the candidates, trained and tested on separate scenes~~ (done, November 2026: +7.8 F1 points over the best single-stage CFAR, see [`cnn/`](cnn/)).
+3. **Next: real AIS fusion.** Match detections with real AIS positions on Sentinel-1 scenes over Danish waters (free historical AIS from the Danish Maritime Authority). This includes interpolating AIS tracks to the acquisition time, correcting the azimuth shift of moving ships, and masking offshore wind turbines. The result splits detections into AIS-matched and unmatched.
+4. Move the shared code of the notebooks into one Python package, with a test that the results stay identical and a command-line script that turns a scene into a list of detections.
+5. An end-to-end detector (a pretrained YOLO model fine-tuned on small boxes derived from the point labels), evaluated on the same 49 scenes, folds and scoring.
+6. Use a higher-resolution coastline (for example OpenStreetMap water polygons) and apply the mask before detection.
 
 ## History
 
