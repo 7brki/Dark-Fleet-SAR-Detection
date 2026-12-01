@@ -4,3 +4,6 @@ tiny.txt
 validation.csv
 590dd08f71056cacv/
 b1844cde847a3942v/
+__pycache__/
+*.egg-info/
+.pytest_cache/

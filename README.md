@@ -1,5 +1,6 @@
 # Dark-Fleet-SAR-Detection
 
+![tests](https://github.com/7brki/Dark-Fleet-SAR-Detection/actions/workflows/tests.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
 ![Data](https://img.shields.io/badge/Data-Sentinel--1%20SAR-lightgrey.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
@@ -26,6 +27,7 @@ On 49 labelled scenes of the [xView3-SAR](https://iuu.xview.us/) dataset (1,642 
 |---|---|---|
 | [`benchmark/`](benchmark/) | Three CFAR detectors evaluated against real xView3-SAR labels, with thresholds chosen on one scene and tested on the 49 other validation scenes | Real data, real labels, locked thresholds, pre-registered protocol. |
 | [`cnn/`](cnn/) | Two-stage detection on the same 49 scenes: a low-threshold CFAR proposes candidates, a classifier keeps or rejects them | Real data, real labels, scene-grouped cross-validation, pre-registered plan. |
+| [`sarship/`](sarship/) | The shared detection and evaluation code of the benchmark and CNN notebooks as one Python package, with tests | [`tests/`](tests/) load the functions from the notebooks and check that the package gives identical results. |
 | [`Dark_Fleet_SAR_Detection_v2.ipynb`](Dark_Fleet_SAR_Detection_v2.ipynb) | Case study on one Sentinel-1 scene over the Istanbul Ahırkapı anchorage: download, speckle filtering, CFAR detection, land masking, and a placeholder AIS step | Detection and land masking run on real data. **The AIS step is a random placeholder**, so the "legal / dark" labels it produces carry no information. |
 
 ## Single-stage CFAR benchmark (49 scenes)
@@ -123,9 +125,26 @@ Figures below are from the v2.0 run; the notebook itself contains the v2.1 figur
 - **Benchmark (November 2026):** two-scene evaluation on xView3-SAR, then a pre-registered 49-scene evaluation, see [`benchmark/`](benchmark/).
 - **Two-stage detection (November 2026):** CFAR candidates + CNN classifier with scene-grouped cross-validation on the same 49 scenes, see [`cnn/`](cnn/).
 
+## The `sarship` package
+
+```bash
+pip install -e .            # from the repository root
+pytest -q tests             # package vs. notebook code on synthetic scenes
+```
+
+```python
+import sarship
+cfg = sarship.BENCHMARK_CONFIG
+points = sarship.detect_points(vh_db, water_mask, cfg, detector="Hollow OS-CFAR")  # (row, col) per candidate
+```
+
+The notebooks are kept unchanged as the record of the published results. The package holds the same functions, so new work can import them instead of copying them, and the tests check that each function gives results identical to its notebook copy.
+
+**Speed** (one CPU core, synthetic 6000 × 6000 window, i.e. a 60 km × 60 km area at 10 m; [`scripts/time_detection.py`](scripts/time_detection.py)): CA-CFAR takes about 7 s and Hollow OS-CFAR about 117 s. The OS background is a percentile filter and is the slow part. A full Sentinel-1 IW scene is roughly 11 times larger.
+
 ## Requirements and license
 
-Python packages are listed in [`requirements.txt`](requirements.txt) (all notebooks run on Google Colab). Code is released under the [MIT License](LICENSE).
+Python packages are listed in [`requirements.txt`](requirements.txt) (all notebooks run on Google Colab). The tests pass with Python 3.13, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5 and rasterio 1.5.2, and run on every push with Python 3.11 (GitHub Actions). Code is released under the [MIT License](LICENSE).
 
 ## Data and credits
 
